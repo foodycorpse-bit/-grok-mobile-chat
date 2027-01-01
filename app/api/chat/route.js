@@ -34,14 +34,20 @@ export async function POST(request) {
       cache: "no-store"
     });
 
-    const data = await upstream.json();
+    const raw = await upstream.text();
+    let data = {};
+    try { data = raw ? JSON.parse(raw) : {}; } catch { data = {}; }
+
     if (!upstream.ok) {
-      return Response.json({ error: data?.error?.message || "The xAI API request failed." }, { status: upstream.status });
+      const detail = data?.error?.message || data?.error || data?.message || raw || "No error details returned.";
+      return Response.json({
+        error: `xAI returned HTTP ${upstream.status}: ${String(detail).slice(0, 700)}`
+      }, { status: upstream.status });
     }
 
     const reply = data?.choices?.[0]?.message?.content;
     if (typeof reply !== "string") {
-      return Response.json({ error: "The xAI API returned an unexpected response." }, { status: 502 });
+      return Response.json({ error: "The xAI API returned an unexpected response format." }, { status: 502 });
     }
     return Response.json({ reply });
   } catch (error) {
